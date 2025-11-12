@@ -1,0 +1,765 @@
+{% extends "base.html" %}
+{% block content %}
+<h2 class="mb-2">🧩 Configuration</h2>
+
+<form method="post" class="card p-3 shadow-sm bg-white" id="configForm" enctype="multipart/form-data">
+  <div class="row g-3">
+    <div class="col-md-3">
+      <label class="form-label">Identifiant</label>
+      <input class="form-control" name="name" value="{{ config_name }}" required {% if readonly %}disabled{% endif %}>
+    </div>
+
+    <div class="col-md-3">
+      <label class="form-label">Type de parseur</label>
+      <select class="form-select" name="type" id="typeSelect" {% if readonly %}disabled{% endif %}>
+        <option value="body" {% if ctype == 'body' %}selected{% endif %}>Body</option>
+        <option value="header-body-footer" {% if ctype == 'header-body-footer' %}selected{% endif %}>Header + Body + Footer</option>
+      </select>
+    </div>
+
+    <div class="col-md-3">
+      <label class="form-label">Longueur max d'une ligne (max_char)</label>
+      <input class="form-control" type="number" min="1" name="max_char" id="maxChar" value="{{ max_char }}" required {% if readonly %}disabled{% endif %}>
+    </div>
+
+    {% if not readonly %}
+    <div class="col-md-3">
+      <label class="form-label">Importer colonnes depuis Excel</label>
+      <input type="file" class="form-control" name="excel_file" accept=".xlsx,.xls">
+    </div>
+    {% endif %}
+
+    <div class="col-12">
+      <div class="d-flex justify-content-between gap-2">
+        {% if not readonly %}
+          <button class="btn btn-success flex-fill" name="action" value="save" id="saveBtn">💾 Sauvegarder</button>
+          <button class="btn btn-primary flex-fill" type="button" onclick="saveAs()">📂 Enregistrer sous…</button>
+        {% endif %}
+        <a class="btn btn-outline-secondary flex-fill" href="{{ url_for('index') }}">⬅ Retour</a>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- Accordion Header / Body / Footer -->
+  <div class="accordion mb-4" id="configAccordion">
+    {# ---------------- HEADER (flat) ---------------- #}
+    {% if ctype != 'body' %}
+    <div class="accordion-item">
+      <h2 class="accordion-header" id="heading-header">
+        <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapse-header">
+          Header <span class="ms-2 text-muted">(Restant : <strong id="header-remaining">0</strong>)</span>
+        </button>
+      </h2>
+      <div id="collapse-header" class="accordion-collapse collapse show" data-bs-parent="#configAccordion">
+        <div class="accordion-body">
+          <div class="table-responsive">
+            <table class="table align-middle" id="header-table">
+              <thead>
+                <tr>
+                  <th style="width:20%">Nom</th>
+                  <th style="width:15%">Type</th>
+                  <th style="width:15%">Length</th>
+                  <th style="width:15%">Start</th>
+                  <th style="width:15%">End</th>
+                  <th style="width:10%"></th>
+                </tr>
+              </thead>
+              <tbody id="header-tbody">
+                {% for col in data['header'][:100] if data.get('header') %}
+                <tr>
+                  <td><input class="form-control" name="header_name[]" value="{{ col.name }}" {% if readonly %}disabled{% endif %}></td>
+                  <td>
+                    <select class="form-select" name="header_type[]" {% if readonly %}disabled{% endif %}>
+                      <option value="char" {% if col.type == 'char' %}selected{% endif %}>Char</option>
+                      <option value="date" {% if col.type == 'date' %}selected{% endif %}>Date (jj/mm/aaaa)</option>
+                      <option value="float" {% if col.type == 'float' %}selected{% endif %}>Float</option>
+                      <option value="int" {% if col.type == 'int' %}selected{% endif %}>Int</option>
+                    </select>
+                  </td>
+                  <td><input class="form-control" name="header_length[]" type="number" min="1" value="{{ col.length }}" data-original-length="{{ col.length }}" oninput="recalcSection('header')" {% if readonly %}disabled{% endif %}></td>
+                  <td><input class="form-control" name="header_start[]" type="number" readonly value="{{ col.start }}"></td>
+                  <td><input class="form-control" name="header_end[]" type="number" readonly value="{{ col.end }}"></td>
+                  <td>{% if not readonly %}<button type="button" class="btn btn-outline-danger btn-sm" onclick="removeRow(this)">✖</button>{% endif %}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="6" class="text-center">
+                    {% if data.get('header') and data['header']|length > 100 %}
+                      <button type="button" class="btn btn-outline-primary btn-sm load-more" data-section="header" data-page="2">Charger plus</button>
+                    {% endif %}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          {% if not readonly %}
+            <button class="btn btn-primary btn-sm" type="button" onclick="addRow('header')">+ Ajouter une colonne</button>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    {# ---------------- BODY (levels editor + legacy flat) ---------------- #}
+    <div class="accordion-item">
+      <h2 class="accordion-header" id="heading-body">
+        <button class="accordion-button {% if ctype=='body' %}show{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#collapse-body">
+          Body <span class="ms-2 text-muted">(éditeur multi-niveaux)</span>
+        </button>
+      </h2>
+      <div id="collapse-body" class="accordion-collapse collapse show" data-bs-parent="#configAccordion">
+        <div class="accordion-body">
+          {% if not readonly %}
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="toggleLegacyBody">
+              <label class="form-check-label" for="toggleLegacyBody">Utiliser le mode “colonnes plates (legacy)”</label>
+            </div>
+            <div class="d-flex gap-2">
+              <button class="btn btn-success btn-sm" type="button" id="btnAddRootLevel">+ Ajouter un niveau (racine)</button>
+              <button class="btn btn-outline-secondary btn-sm" type="button" id="btnExpandAll">Tout déplier</button>
+              <button class="btn btn-outline-secondary btn-sm" type="button" id="btnCollapseAll">Tout replier</button>
+            </div>
+          </div>
+          {% endif %}
+
+          <!-- Levels Editor -->
+          <div id="levelsEditor" class="vstack gap-3"></div>
+
+          <!-- Legacy flat body table (hidden by default; shown when toggle ON) -->
+          <div id="legacyBody" class="mt-4" style="display:none;">
+            <div class="table-responsive">
+              <table class="table align-middle" id="body-table">
+                <thead>
+                  <tr>
+                    <th style="width:20%">Nom</th>
+                    <th style="width:15%">Type</th>
+                    <th style="width:15%">Length</th>
+                    <th style="width:15%">Start</th>
+                    <th style="width:15%">End</th>
+                    <th style="width:10%"></th>
+                  </tr>
+                </thead>
+                <tbody id="body-tbody">
+                  {% for col in data['body'][:100] if data.get('body') %}
+                  <tr>
+                    <td><input class="form-control" name="body_name[]" value="{{ col.name }}" {% if readonly %}disabled{% endif %}></td>
+                    <td>
+                      <select class="form-select" name="body_type[]" {% if readonly %}disabled{% endif %}>
+                        <option value="char" {% if col.type == 'char' %}selected{% endif %}>Char</option>
+                        <option value="date" {% if col.type == 'date' %}selected{% endif %}>Date (jj/mm/aaaa)</option>
+                        <option value="float" {% if col.type == 'float' %}selected{% endif %}>Float</option>
+                        <option value="int" {% if col.type == 'int' %}selected{% endif %}>Int</option>
+                      </select>
+                    </td>
+                    <td><input class="form-control" name="body_length[]" type="number" min="1" value="{{ col.length }}"data-original-length="{{ col.length }}" oninput="recalcSection('body')" {% if readonly %}disabled{% endif %}></td>
+                    <td><input class="form-control" name="body_start[]" type="number" readonly value="{{ col.start }}"></td>
+                    <td><input class="form-control" name="body_end[]" type="number" readonly value="{{ col.end }}"></td>
+                    <td>{% if not readonly %}<button type="button" class="btn btn-outline-danger btn-sm" onclick="removeRow(this)">✖</button>{% endif %}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+                <tfoot>
+                  <tr><td colspan="6" class="text-center">
+                    {% if data.get('body') and data['body']|length > 100 %}
+                      <button type="button" class="btn btn-outline-primary btn-sm load-more" data-section="body" data-page="2">Charger plus</button>
+                    {% endif %}
+                  </td></tr>
+                </tfoot>
+              </table>
+            </div>
+            {% if not readonly %}
+              <button class="btn btn-primary btn-sm" type="button" onclick="addRow('body')">+ Ajouter une colonne</button>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# ---------------- FOOTER (flat) ---------------- #}
+    {% if ctype != 'body' %}
+    <div class="accordion-item">
+      <h2 class="accordion-header" id="heading-footer">
+        <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapse-footer">
+          Footer <span class="ms-2 text-muted">(Restant : <strong id="footer-remaining">0</strong>)</span>
+        </button>
+      </h2>
+      <div id="collapse-footer" class="accordion-collapse collapse" data-bs-parent="#configAccordion">
+        <div class="accordion-body">
+          <div class="table-responsive">
+            <table class="table align-middle" id="footer-table">
+              <thead>
+                <tr>
+                  <th style="width:20%">Nom</th>
+                  <th style="width:15%">Type</th>
+                  <th style="width:15%">Length</th>
+                  <th style="width:15%">Start</th>
+                  <th style="width:15%">End</th>
+                  <th style="width:10%"></th>
+                </tr>
+              </thead>
+              <tbody id="footer-tbody">
+                {% for col in data['footer'][:100] if data.get('footer') %}
+                <tr>
+                  <td><input class="form-control" name="footer_name[]" value="{{ col.name }}" {% if readonly %}disabled{% endif %}></td>
+                  <td>
+                    <select class="form-select" name="footer_type[]" {% if readonly %}disabled{% endif %}>
+                      <option value="char" {% if col.type == 'char' %}selected{% endif %}>Char</option>
+                      <option value="date" {% if col.type == 'date' %}selected{% endif %}>Date (jj/mm/aaaa)</option>
+                      <option value="float" {% if col.type == 'float' %}selected{% endif %}>Float</option>
+                      <option value="int" {% if col.type == 'int' %}selected{% endif %}>Int</option>
+                    </select>
+                  </td>
+                  <td><input class="form-control" name="footer_length[]" type="number" min="1" value="{{ col.length }}"data-original-length="{{ col.length }}" oninput="recalcSection('footer')" {% if readonly %}disabled{% endif %}></td>
+                  <td><input class="form-control" name="footer_start[]" type="number" readonly value="{{ col.start }}"></td>
+                  <td><input class="form-control" name="footer_end[]" type="number" readonly value="{{ col.end }}"></td>
+                  <td>{% if not readonly %}<button type="button" class="btn btn-outline-danger btn-sm" onclick="removeRow(this)">✖</button>{% endif %}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="6" class="text-center">
+                    {% if data.get('footer') and data['footer']|length > 100 %}
+                      <button type="button" class="btn btn-outline-primary btn-sm load-more" data-section="footer" data-page="2">Charger plus</button>
+                    {% endif %}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          {% if not readonly %}
+            <button class="btn btn-primary btn-sm" type="button" onclick="addRow('footer')">+ Ajouter une colonne</button>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if not readonly %}
+    <input type="hidden" name="action" id="actionField" value="save">
+    <input type="hidden" name="save_as_name" id="saveAsName">
+  {% endif %}
+
+  <!-- IMPORTANT: JSON hiérarchique body -->
+  <textarea name="body_json" id="bodyJsonInput" hidden></textarea>
+</form>
+
+{% if not readonly %}
+<script>
+function saveAs(){
+  let name = prompt("Nouveau nom de configuration (sans extension .xml) :");
+  if (!name) return;
+
+  serializeBodyLevels(); // met à jour body_json avant submit
+  document.getElementById('saveAsName').value = name; // sans .xml, le backend s’en charge
+  document.getElementById('actionField').value = 'save_as';
+  document.getElementById('configForm').submit();
+}
+
+
+</script>
+{% endif %}
+
+<script>
+/* ---------- Utilitaires “colonnes plates” (Header/Footer/legacy Body) ---------- */
+function addRow(section){
+  const tbody = document.querySelector('#'+section+'-tbody');
+  if(!tbody) return;
+  const row = document.createElement('tr');
+  row.innerHTML = `
+    <td><input class="form-control" name="${section}_name[]" value=""></td>
+    <td>
+      <select class="form-select" name="${section}_type[]">
+        <option value="char">Char</option>
+        <option value="date">Date (jj/mm/aaaa)</option>
+        <option value="float">Float</option>
+        <option value="int">Int</option>
+      </select>
+    </td>
+    <td><input class="form-control" name="${section}_length[]" type="number" min="1" value="" oninput="recalcSection('${section}')"></td>
+    <td><input class="form-control" name="${section}_start[]" type="number" readonly></td>
+    <td><input class="form-control" name="${section}_end[]" type="number" readonly></td>
+    <td><button type="button" class="btn btn-outline-danger btn-sm" onclick="removeRow(this)">✖</button></td>
+  `;
+  tbody.appendChild(row);
+  recalcSection(section);
+}
+function removeRow(btn){ 
+  if (!confirm("⚠️ Voulez-vous vraiment supprimer cette colonne ?")) {
+    return; 
+  } 
+  const row = btn.closest('tr');
+  const section = row.closest('table').id.replace('-table','');
+  row.remove();
+  recalcSection(section);
+}
+function recalcSection(section){
+  let globalMax = parseInt(document.getElementById('maxChar').value || '0', 10) || 0;
+  let sectionsCount = (document.getElementById('typeSelect').value === 'header-body-footer') ? 3 : 1;
+  const maxChar = globalMax / sectionsCount; // ex: 3000/3 = 1000 par section
+  const rows = document.querySelectorAll(`#${section}-table tbody tr`);
+  let cursor = 1, sumLen = 0;
+  rows.forEach(r=>{
+    const lengthEl = r.querySelector(`[name$="_length[]"]`);
+    const startEl = r.querySelector(`[name$="_start[]"]`);
+    const endEl = r.querySelector(`[name$="_end[]"]`);
+    let L = parseInt(lengthEl ? lengthEl.value : '0', 10);
+    if(L > 0){
+      startEl.value = cursor;
+      endEl.value = cursor + L - 1;
+      cursor += L;
+      sumLen += L;
+    }else{
+      startEl.value = '';
+      endEl.value = '';
+    }
+  });
+  const remaining = (maxChar > 0) ? Math.max(0, maxChar - sumLen) : '';
+  const remEl = document.getElementById(`${section}-remaining`);
+  if(remEl) remEl.textContent = remaining;
+}
+
+/* ---------- Affichage sections actives selon type ---------- */
+function activeSections(){
+  const t = document.getElementById('typeSelect').value;
+  document.querySelectorAll('.accordion-item').forEach(item=>{
+    const title = item.querySelector('.accordion-button');
+    if(!title) return;
+    const sec = title.textContent.trim().split(" ")[0].toLowerCase();
+    if(t === 'body'){
+      item.style.display = (sec === 'body') ? '' : 'none';
+    } else {
+      item.style.display = '';
+    }
+  });
+  ['header','body','footer'].forEach(sec=>{
+    if(document.getElementById(`${sec}-table`)){
+      recalcSection(sec);
+    }
+  });
+}
+
+/* ---------- Editeur de Niveaux (Body) ---------- */
+function uuid(){ return 'id-' + Math.random().toString(36).slice(2,9); }
+
+function makeColumnRowHTML(prefix){
+  const id = uuid();
+  return `
+    <tr data-col-id="${id}">
+      <td><input class="form-control" data-bind="${prefix}.name" placeholder="Nom"/></td>
+      <td>
+        <select class="form-select" data-bind="${prefix}.type">
+          <option value="char">Char</option>
+          <option value="date">Date (jj/mm/aaaa)</option>
+          <option value="float">Float</option>
+          <option value="int">Int</option>
+        </select>
+      </td>
+      <td><input class="form-control" type="number" min="1" data-bind="${prefix}.length" oninput="recalcTableStarts(this)"/></td>
+      <td><input class="form-control" type="number" readonly data-bind="${prefix}.start"/></td>
+      <td><input class="form-control" type="number" readonly data-bind="${prefix}.end"/></td>
+      <td><button type="button" class="btn btn-outline-danger btn-sm" onclick="deleteRow(this)">✖</button></td>
+    </tr>`;
+}
+
+function recalcTableStarts(anyInputInsideTable){
+  const table = anyInputInsideTable.closest('table');
+  const rows = table.querySelectorAll('tbody tr');
+  let cursor = 1;
+  rows.forEach(r=>{
+    const lenEl = r.querySelector('[data-bind$=".length"]');
+    const startEl = r.querySelector('[data-bind$=".start"]');
+    const endEl = r.querySelector('[data-bind$=".end"]');
+    const L = parseInt(lenEl?.value || '0', 10);
+    if(L>0){
+      startEl.value = cursor;
+      endEl.value = cursor + L - 1;
+      cursor += L;
+    }else{
+      startEl.value = '';
+      endEl.value = '';
+    }
+  });
+}
+
+function deleteRow(btn){  
+  if (!confirm("⚠️ Voulez-vous vraiment supprimer cette colonne ?")) {
+    return; 
+  }
+  const tr = btn.closest('tr');
+  const table = btn.closest('table');
+  tr.remove();
+  const dummy = document.createElement('input');
+  dummy.value = 1;
+  recalcTableStarts(dummy);
+}
+
+function levelCardTemplate(levelId, name='', repeat=false){
+  return `
+    <div class="card shadow-sm" data-level-id="${levelId}">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <div class="d-flex align-items-center gap-3">
+          <strong>Niveau :</strong>
+          <input class="form-control form-control-sm" style="max-width:240px" placeholder="Nom du niveau" data-level-field="name" value="${name || ''}">
+          <div class="form-check ms-2">
+            <input class="form-check-input" type="checkbox" data-level-field="repeat" ${repeat ? 'checked':''}>
+            <label class="form-check-label">répétitif (repeat)</label>
+          </div>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-sm btn-outline-primary" data-level-action="add-col">+ Colonne</button>
+          <button type="button" class="btn btn-sm btn-outline-primary" data-level-action="add-group">+ Groupe</button>
+          <button type="button" class="btn btn-sm btn-outline-primary" data-level-action="add-sublevel">+ Sous-niveau</button>
+          <button type="button" class="btn btn-sm btn-outline-danger" data-level-action="delete">Supprimer</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-level-action="toggle">Replier</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="mb-3">
+          <div class="table-responsive">
+            <table class="table align-middle table-sm">
+              <thead>
+                <tr>
+                  <th style="width:24%">Nom</th>
+                  <th style="width:16%">Type</th>
+                  <th style="width:16%">Length</th>
+                  <th style="width:16%">Start</th>
+                  <th style="width:16%">End</th>
+                  <th style="width:12%"></th>
+                </tr>
+              </thead>
+              <tbody data-level-slot="cols"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="vstack gap-3" data-level-slot="groups"></div>
+        <div class="vstack gap-3" data-level-slot="levels"></div>
+      </div>
+    </div>`;
+}
+
+function groupBlockTemplate(groupId, name=''){
+  return `
+    <div class="border rounded-3 p-3" data-group-id="${groupId}">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <div class="d-flex align-items-center gap-2">
+          <strong>Groupe :</strong>
+          <input class="form-control form-control-sm" style="max-width:240px" placeholder="Nom du groupe" data-group-field="name" value="${name || ''}">
+        </div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-sm btn-outline-primary" data-group-action="add-col">+ Colonne</button>
+          <button type="button" class="btn btn-sm btn-outline-danger" data-group-action="delete">Supprimer</button>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table align-middle table-sm">
+          <thead>
+            <tr>
+              <th style="width:24%">Nom</th>
+              <th style="width:16%">Type</th>
+              <th style="width:16%">Length</th>
+              <th style="width:16%">Start</th>
+              <th style="width:16%">End</th>
+              <th style="width:12%"></th>
+            </tr>
+          </thead>
+          <tbody data-group-slot="cols"></tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function addRootLevel(name='', repeat=false, preset=null){
+  const root = document.getElementById('levelsEditor');
+  const id = uuid();
+  root.insertAdjacentHTML('beforeend', levelCardTemplate(id, name, repeat));
+  const card = root.querySelector(`[data-level-id="${id}"]`);
+  wireLevelCard(card);
+  if(preset){
+    // preset: {columns:[...], groups:[...], levels:[...]}
+    (preset.columns||[]).forEach(c=>addLevelColumn(card, c));
+    (preset.groups||[]).forEach(g=>addGroup(card, g));
+    (preset.levels||[]).forEach(sub=>{
+      addSubLevel(card, sub.name||'', !!sub.repeat, sub);
+    });
+  }
+}
+
+function wireLevelCard(card){
+  card.addEventListener('click', (e)=>{
+    const btn = e.target.closest('[data-level-action]');
+    if(!btn) return;
+    const action = btn.getAttribute('data-level-action');
+    if(action==='add-col'){ addLevelColumn(card); }
+    else if(action==='add-group'){ addGroup(card); }
+    else if(action==='add-sublevel'){ addSubLevel(card); }
+    else if(action==='delete'){ card.remove(); }
+    else if(action==='toggle'){
+      const body = card.querySelector('.card-body');
+      body.style.display = (body.style.display==='none') ? '' : 'none';
+      btn.textContent = body.style.display==='none' ? 'Déplier' : 'Replier';
+    }
+  });
+}
+
+function addLevelColumn(card, preset=null){
+  const slot = card.querySelector('[data-level-slot="cols"]');
+  const prefix = `lvlcol.${uuid()}`;
+  slot.insertAdjacentHTML('beforeend', makeColumnRowHTML(prefix));
+  if(preset){
+    const last = slot.lastElementChild;
+    last.querySelector(`[data-bind="${prefix}.name"]`).value = preset.name||'';
+    last.querySelector(`[data-bind="${prefix}.type"]`).value = preset.type||'char';
+    last.querySelector(`[data-bind="${prefix}.length"]`).value = preset.length||'';
+    recalcTableStarts(last.querySelector(`[data-bind="${prefix}.length"]`));
+  }
+}
+
+function addGroup(card, preset=null){
+  const gslot = card.querySelector('[data-level-slot="groups"]');
+  const gid = uuid();
+  gslot.insertAdjacentHTML('beforeend', groupBlockTemplate(gid, preset?.name||''));
+  const block = gslot.querySelector(`[data-group-id="${gid}"]`);
+  block.addEventListener('click', (e)=>{
+    const b = e.target.closest('[data-group-action]');
+    if(!b) return;
+    const a = b.getAttribute('data-group-action');
+    if(a==='add-col'){
+      const tbody = block.querySelector('[data-group-slot="cols"]');
+      const prefix = `grpcol.${uuid()}`;
+      tbody.insertAdjacentHTML('beforeend', makeColumnRowHTML(prefix));
+    }else if(a==='delete'){
+      block.remove();
+    }
+  });
+  if(preset){
+    (preset.columns||[]).forEach(c=>{
+      const tbody = block.querySelector('[data-group-slot="cols"]');
+      const prefix = `grpcol.${uuid()}`;
+      tbody.insertAdjacentHTML('beforeend', makeColumnRowHTML(prefix));
+      const last = tbody.lastElementChild;
+      last.querySelector(`[data-bind="${prefix}.name"]`).value = c.name||'';
+      last.querySelector(`[data-bind="${prefix}.type"]`).value = c.type||'char';
+      last.querySelector(`[data-bind="${prefix}.length"]`).value = c.length||'';
+      recalcTableStarts(last.querySelector(`[data-bind="${prefix}.length"]`));
+    });
+  }
+}
+
+function addSubLevel(parentCard, presetName='', presetRepeat=false, preset=null){
+  const subSlot = parentCard.querySelector('[data-level-slot="levels"]');
+  const id = uuid();
+  subSlot.insertAdjacentHTML('beforeend', levelCardTemplate(id, presetName, presetRepeat));
+  const subCard = subSlot.querySelector(`[data-level-id="${id}"]`);
+  wireLevelCard(subCard);
+  if(preset){
+    (preset.columns||[]).forEach(c=>addLevelColumn(subCard, c));
+    (preset.groups||[]).forEach(g=>addGroup(subCard, g));
+    (preset.levels||[]).forEach(ss=>{
+      addSubLevel(subCard, ss.name||'', !!ss.repeat, ss);
+    });
+  }
+}
+
+/* ---------- Sérialisation JSON ---------- */
+function collectColumns(tbody){
+  const cols = [];
+  tbody.querySelectorAll('tr').forEach(tr=>{
+    const name = tr.querySelector('[data-bind$=".name"]')?.value?.trim()||'';
+    const type = tr.querySelector('[data-bind$=".type"]')?.value||'char';
+    const length = tr.querySelector('[data-bind$=".length"]')?.value||'';
+    const start = tr.querySelector('[data-bind$=".start"]')?.value||'';
+    const end = tr.querySelector('[data-bind$=".end"]')?.value||'';
+    if(name){
+      cols.push({name, type, length, start, end});
+    }
+  });
+  return cols;
+}
+function collectGroup(block){
+  const name = block.querySelector('[data-group-field="name"]')?.value?.trim()||'';
+  const cols = collectColumns(block.querySelector('[data-group-slot="cols"]'));
+  return {name, columns: cols};
+}
+function collectLevel(card){
+  const name = card.querySelector('[data-level-field="name"]')?.value?.trim()||'';
+  const repeat = card.querySelector('[data-level-field="repeat"]')?.checked||false;
+  const columns = collectColumns(card.querySelector('[data-level-slot="cols"]'));
+  const groups = [];
+  card.querySelectorAll('[data-group-id]').forEach(gb=> groups.push(collectGroup(gb)));
+  const levels = [];
+  card.querySelectorAll(':scope [data-level-id] > .card-body [data-level-slot="levels"] > [data-level-id]').forEach(sub=>{
+    levels.push(collectLevel(sub));
+  });
+  return {name, repeat, columns, groups, levels};
+}
+function serializeBodyLevels(){
+  const legacyOn = document.getElementById('toggleLegacyBody')?.checked;
+  if(legacyOn){
+    document.getElementById('bodyJsonInput').value = "";
+  } else {
+    const editor = document.getElementById('levelsEditor');
+    const levels = [];
+    editor.querySelectorAll(':scope > [data-level-id]').forEach(card=>{
+      levels.push(collectLevel(card));
+    });
+    const payload = JSON.stringify({levels});
+    console.log("💾 body_json envoyé:", payload);
+    document.getElementById('bodyJsonInput').value = payload;
+  }
+}
+
+
+/* ---------- Toggle legacy vs levels ---------- */
+function setLegacyVisible(on){
+  document.getElementById('legacyBody').style.display = on ? '' : 'none';
+  document.getElementById('levelsEditor').style.display = on ? 'none' : '';
+}
+document.addEventListener('change', (e)=>{
+  if(e.target.id==='toggleLegacyBody'){
+    setLegacyVisible(e.target.checked);
+  }
+});
+
+/* ---------- Préchargement depuis backend ---------- */
+function preloadFromBackend(){
+  // 1) JSON hiérarchique si dispo
+  let payload = null;
+  {% if body_json %}
+    try {
+      payload = JSON.parse({{ body_json|tojson|safe }});
+      // ⚠️ si pas de niveaux valides => reset à null
+      if (!payload || !Array.isArray(payload.levels) || payload.levels.length === 0) {
+        payload = null;
+      }
+    } catch(e) {
+      payload = null;
+    }
+  {% endif %}
+
+  if(payload){
+    payload.levels.forEach(lv=>{
+      addRootLevel(lv.name||'', !!lv.repeat, lv);
+    });
+    setLegacyVisible(false);
+    const toggle = document.getElementById('toggleLegacyBody');
+    if(toggle) toggle.checked = false;
+    return;
+  }
+
+  // 2) Sinon, fallback: colonnes plates (Excel)
+  {% if data.get('body') %}
+    setLegacyVisible(true); // 👉 on affiche legacy
+    const toggle2 = document.getElementById('toggleLegacyBody');
+    if(toggle2) toggle2.checked = true;
+  {% else %}
+    // vide
+    addRootLevel('Body', false, {columns:[], groups:[], levels:[]});
+    setLegacyVisible(false);
+  {% endif %}
+}
+
+
+/* ---------- Boutons top ---------- */
+document.addEventListener('click', (e)=>{
+  if(e.target && e.target.id==='btnAddRootLevel'){ addRootLevel('', false); }
+  if(e.target && e.target.id==='btnExpandAll'){
+    document.querySelectorAll('#levelsEditor .card-body').forEach(b=> b.style.display='');
+    document.querySelectorAll('#levelsEditor [data-level-action="toggle"]').forEach(b=> b.textContent='Replier');
+  }
+  if(e.target && e.target.id==='btnCollapseAll'){
+    document.querySelectorAll('#levelsEditor .card-body').forEach(b=> b.style.display='none');
+    document.querySelectorAll('#levelsEditor [data-level-action="toggle"]').forEach(b=> b.textContent='Déplier');
+  }
+});
+
+/* ---------- AJAX "Charger plus" (flat tables) ---------- */
+document.addEventListener("click", async (e) => {
+  if(e.target.classList.contains("load-more")){
+    const btn = e.target;
+    const sec = btn.dataset.section;
+    const page = btn.dataset.page;
+    const filename = "{{ filename }}";
+    const res = await fetch(`/get_section_rows/${filename}/${sec}?page=${page}&page_size=100`);
+    const html = await res.text();
+    if(html.trim() === ""){
+      btn.remove();
+    } else {
+      document.querySelector(`#${sec}-tbody`).insertAdjacentHTML("beforeend", html);
+      btn.dataset.page = parseInt(page) + 1;
+    }
+  }
+});
+
+/* ---------- Soumission: sérialiser le body ---------- */
+document.getElementById('configForm')?.addEventListener('submit', (e)=>{
+  serializeBodyLevels();
+});
+
+/* ---------- Init ---------- */
+window.addEventListener('DOMContentLoaded', ()=>{
+  activeSections();
+  ['header','body','footer'].forEach(sec=>{
+    if(document.getElementById(`${sec}-table`)){
+      document.querySelectorAll(`#${sec}-table tbody tr`).forEach(tr=>{
+        recalcSection(sec);
+      });
+    }
+  });
+  preloadFromBackend();
+});
+/* ---------- Confirmation si length modifié + Vérification somme ---------- */
+document.getElementById('configForm')?.addEventListener('submit', function(e) {
+  let modifiedCols = [];
+
+  document.querySelectorAll('input[name$="_length[]"]').forEach(input => {
+    const original = input.getAttribute("data-original-length");
+    const current = input.value;
+    if (original && current && original !== current) {
+      const colNameInput = input.closest('tr').querySelector('input[name$="_name[]"]');
+      const colName = colNameInput ? colNameInput.value : "inconnue";
+      modifiedCols.push(`Colonne "${colName}" : ${original} → ${current}`);
+    }
+  });
+
+  if (modifiedCols.length > 0) {
+    const message = "⚠️ Vous avez modifié la longueur de certaines colonnes :\n\n" +
+                    modifiedCols.join("\n") +
+                    "\n\nVoulez-vous vraiment sauvegarder ?";
+    if (!confirm(message)) {
+      e.preventDefault(); // bloque la sauvegarde 
+      return;
+    }
+  } 
+  // Vérification somme des longueurs 
+  let globalMax = parseInt(document.getElementById('maxChar').value || '0', 10) || 0;
+  let sectionsCount = (document.getElementById('typeSelect').value === 'header-body-footer') ? 3 : 1;
+  const perSectionMax = globalMax / sectionsCount;
+  ['header','body','footer'].forEach(sec=>{ 
+    
+    const rows = document.querySelectorAll(`#${sec}-table tbody tr`);
+    if(rows.length === 0) return; 
+    let totalLength = 0;  
+    rows.forEach(r=>{ 
+      const input = r.querySelector(`[name$="_length[]"]`); 
+      if(input){ 
+        const L = parseInt(input.value || '0', 10);
+        if (L > 0) totalLength += L;
+      }
+    }); 
+    if(totalLength < perSectionMax){
+      alert(`⚠️ La somme des longueurs dans la section "${sec}" est ${totalLength}, elle est inférieure à la longueur max définie (${perSectionMax}).`);
+    } else if(totalLength > perSectionMax){
+      alert(`⚠️ La somme des longueurs dans la section "${sec}" est ${totalLength}, elle est supérieure à la longueur max définie (${perSectionMax}).`);
+    }
+
+}); 
+});
+</script>
+{% endblock %}  

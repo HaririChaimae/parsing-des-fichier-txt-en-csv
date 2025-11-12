@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>📑 Configuration des colonnes ({{ config_type }})</h2>
+
+<div class="card p-4 bg-white shadow">
+    <form method="post">
+        {% if config_type == "header_body_footer" %}
+        <div class="mb-3">
+            <label class="form-label">Section</label>
+            <select name="section" class="form-control" required>
+                <option value="header">Header</option>
+                <option value="body">Body</option>
+                <option value="footer">Footer</option>
+            </select>
+        </div>
+        {% else %}
+        <input type="hidden" name="section" value="body">
+        {% endif %}
+        <div class="mb-3">
+            <label class="form-label">Nom de colonne</label>
+            <input type="text" name="col_name" class="form-control" required>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Position de départ</label>
+            <input type="number" name="start_pos" class="form-control" required>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Position de fin</label>
+            <input type="number" name="end_pos" class="form-control" required>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Caractères restants</label>
+            <input type="number" name="remaining" class="form-control">
+        </div>
+        <button class="btn btn-success">➕ Ajouter Colonne</button>
+    </form>
+</div>
+
+<hr>
+
+{% if config_type == "header_body_footer" %}
+    {% for section, cols in columns_data.items() %}
+        <h3 class="mt-4">{{ section|capitalize }}</h3>
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>Nom</th>
+                    <th>Début</th>
+                    <th>Fin</th>
+                    <th>Restant</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for col in cols %}
+                <tr>
+                    <td>{{ col.name }}</td>
+                    <td>{{ col.start_pos }}</td>
+                    <td>{{ col.end_pos }}</td>
+                    <td>{{ col.remaining }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endfor %}
+{% else %}
+    <h3 class="mt-4">Colonnes du Body</h3>
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Nom</th>
+                <th>Début</th>
+                <th>Fin</th>
+                <th>Restant</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for col in columns_data.body %}
+            <tr>
+                <td>{{ col.name }}</td>
+                <td>{{ col.start_pos }}</td>
+                <td>{{ col.end_pos }}</td>
+                <td>{{ col.remaining }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% endif %}
+{% endblock %}

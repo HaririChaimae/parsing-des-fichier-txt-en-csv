@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="card shadow-lg p-4" style="border-radius: 20px; border: none;">
+        <div class="text-center mb-4">
+            <img src="{{ url_for('static', filename='cfg_logo.png') }}" alt="Logo CFG" style="width: 70px;">
+            <h2 class="mt-3" style="color:#d32f2f; font-weight: bold;">Plateforme Parsing</h2>
+            <p class="text-muted">Uploader un fichier TXT et choisir un parseur XML</p>
+        </div>
+
+        <form method="POST" enctype="multipart/form-data">
+            <div class="mb-3">
+                <label for="fichier_txt" class="form-label fw-bold" style="color:#d32f2f;">Fichier TXT :</label>
+                <input type="file" name="fichier_txt" class="form-control" required>
+            </div>
+            <div class="mb-3">
+                <label for="parseur" class="form-label fw-bold" style="color:#d32f2f;">Choisir un parseur :</label>
+                <select name="parseur" class="form-select" required>
+                    {% for fichier in parseurs %}
+                        <option value="{{ fichier }}">{{ fichier|replace('.xml', '') }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="btn w-100" 
+                style="background-color:#d32f2f; color:white; border-radius:30px; font-weight:bold;">
+                Télécharger Excel
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}

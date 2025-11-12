@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Plateforme Parsing</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Font Awesome (icônes) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Styles personnalisés -->
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            background-color: #ffffff;
+            color: #333;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        /* NAVBAR */
+        .navbar {
+            background-color: #d32f2f;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .navbar-brand {
+            color: #fff !important;
+            font-weight: 600;
+            font-size: 1.2rem;
+            letter-spacing: 0.5px;
+        }
+        .navbar-brand img {
+            width: 38px;
+            margin-right: 10px;
+        }
+
+        /* MAIN CONTENT */
+        main {
+            flex: 1; /* prend tout l’espace dispo */
+            overflow-y: auto; /* scroll si le contenu dépasse */
+            padding: 30px;
+        }
+
+        .card-custom {
+            background: #fff;
+            border-radius: 12px;
+            padding: 30px;
+            width: 100%;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .card-custom:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.12);
+        }
+
+        h1, h2, h3 {
+            color: #d32f2f;
+            font-weight: 600;
+        }
+
+        /* BOUTONS */
+        .btn-primary {
+            background-color: #d32f2f;
+            border: none;
+            border-radius: 8px;
+            padding: 12px 24px;
+            font-weight: 600;
+            transition: background 0.3s ease;
+        }
+        .btn-primary:hover {
+            background-color: #b71c1c;
+        }
+
+        /* FOOTER */
+        footer {
+            background: #f8f9fa;
+            text-align: center;
+            font-size: 0.9rem;
+            color: #666;
+            padding: 15px 10px;
+            border-top: 1px solid #eee;
+        }
+        footer strong {
+            color: #d32f2f;
+        }
+    </style>
+</head>
+<body>
+    <!-- NAVBAR -->
+    <nav class="navbar navbar-expand-lg">
+        <div class="container-fluid">
+            <a class="navbar-brand d-flex align-items-center" href="#">
+                <img src="{{ url_for('static', filename='cfg_logo.png') }}" alt="Logo CFG">
+                Plateforme Parsing
+            </a>
+        </div>
+    </nav>
+
+    <!-- CONTENU -->
+    <main class="container-fluid">
+        <div class="card-custom">
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <!-- FOOTER -->
+    <footer>
+        &copy; 2025 <strong>Plateforme Parsing</strong> - CFG
+    </footer>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Activer tooltips -->
+    <script>
+      document.addEventListener("DOMContentLoaded", function () {
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+        tooltipTriggerList.map(function (tooltipTriggerEl) {
+          return new bootstrap.Tooltip(tooltipTriggerEl)
+        })
+      });
+    </script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<h2 class="mb-2">📂 Configurations disponibles</h2>
+
+<div class="card p-3 shadow-sm bg-white">
+  <ul class="list-group list-group-flush">
+    {% for file in files %}
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      <!-- Lecture seule -->
+      <a href="{{ url_for('configure_sections', filename=file, readonly=True) }}" class="fw-bold text-decoration-none">
+        {{ file }}
+      </a>
+
+      <div class="btn-group">
+        <!-- Modifier -->
+        <a href="{{ url_for('configure_sections', filename=file, readonly=False) }}" class="btn btn-warning btn-sm">
+          ✏ Modifier
+        </a>
+
+        <!-- Télécharger -->
+        <a href="{{ url_for('download', filename=file) }}" class="btn btn-outline-primary btn-sm">
+          ⬇ Télécharger
+        </a>
+
+        <!-- Supprimer -->
+        <form action="{{ url_for('delete', filename=file) }}" method="POST" style="display:inline;">
+          <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Supprimer {{ file }} ?')">
+            🗑 Supprimer
+          </button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

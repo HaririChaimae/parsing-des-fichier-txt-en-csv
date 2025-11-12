@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block content %}
+<h2 class="mb-3">⚙ Modifier Configuration : {{ filename }}</h2>
+
+<div class="card p-4 bg-white shadow">
+    <form method="post">
+        <!-- Métadonnées -->
+        <div class="mb-3">
+            <label class="form-label">Nom</label>
+            <input type="text" name="name" value="{{ config.name }}" class="form-control">
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Libellé</label>
+            <input type="text" name="label" value="{{ config.label }}" class="form-control">
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Type</label>
+            <input type="text" name="type" value="{{ config.type }}" class="form-control" readonly>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Max caractères</label>
+            <input type="number" name="max_char" value="{{ config.max_char }}" class="form-control">
+        </div>
+
+        <!-- Gestion des colonnes -->
+        {% if config.type == "body" %}
+            <h4>Colonnes Body</h4>
+            <table class="table" id="body-table">
+                <thead>
+                    <tr>
+                        <th>Nom</th>
+                        <th>Start</th>
+                        <th>End</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for col in columns.body %}
+                    <tr>
+                        <td><input name="body_name[]" value="{{ col.name }}" class="form-control"></td>
+                        <td><input name="body_start[]" value="{{ col.start }}" class="form-control"></td>
+                        <td><input name="body_end[]" value="{{ col.end }}" class="form-control"></td>
+                        <td>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="this.closest('tr').remove()">✖</button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            <button type="button" class="btn btn-primary btn-sm" onclick="addRow('body')">+ Ajouter colonne</button>
+
+        {% elif config.type == "header-body-footer" %}
+            {% for section in ["header", "body", "footer"] %}
+                <h4>{{ section|capitalize }}</h4>
+                <table class="table" id="{{ section }}-table">
+                    <thead>
+                        <tr>
+                            <th>Nom</th>
+                            <th>Start</th>
+                            <th>End</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for col in columns[section] %}
+                        <tr>
+                            <td><input name="{{ section }}_name[]" value="{{ col.name }}" class="form-control"></td>
+                            <td><input name="{{ section }}_start[]" value="{{ col.start }}" class="form-control"></td>
+                            <td><input name="{{ section }}_end[]" value="{{ col.end }}" class="form-control"></td>
+                            <td>
+                                <button type="button" class="btn btn-danger btn-sm" onclick="this.closest('tr').remove()">✖</button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                <button type="button" class="btn btn-primary btn-sm mb-3" onclick="addRow('{{ section }}')">+ Ajouter colonne</button>
+            {% endfor %}
+        {% endif %}
+
+        <hr>
+        <button class="btn btn-success">💾 Sauvegarder</button>
+    </form>
+</div>
+
+<!-- Script pour ajouter dynamiquement une ligne -->
+<script>
+function addRow(section) {
+    let table = document.getElementById(section + "-table").querySelector("tbody");
+    let row = document.createElement("tr");
+    row.innerHTML = `
+        <td><input name="${section}_name[]" class="form-control"></td>
+        <td><input name="${section}_start[]" class="form-control"></td>
+        <td><input name="${section}_end[]" class="form-control"></td>
+        <td>
+            <button type="button" class="btn btn-danger btn-sm" onclick="this.closest('tr').remove()">✖</button>
+        </td>
+    `;
+    table.appendChild(row);
+}
+</script>
+{% endblock %}

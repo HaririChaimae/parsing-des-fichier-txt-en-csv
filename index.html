@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="m-0">Configurations</h2>
+  <a href="{{ url_for('add') }}" class="btn btn-primary">
+    ➕ Nouvelle configuration
+  </a>
+</div>
+
+<!-- Conteneur scrollable -->
+<div class="table-scroll">
+  <table class="table table-striped table-bordered align-middle m-0">
+    <thead class="table-light" style="position: sticky; top: 0; z-index: 2;">
+      <tr>
+        <th>Nom</th>
+        <th>Type</th>
+        <th>Longueur max</th>
+        <th>État</th> <!-- ✅ Nouvelle colonne -->
+        <th style="width: 180px;">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for f in files %}
+      <tr>
+        <td>
+          <a href="{{ url_for('configure_sections', filename=f.name, readonly=True) }}">
+            {{ f.name.replace('.xml', '') }}
+          </a>
+        </td>
+        <td>{{ f.type }}</td>
+        <td>{{ f.max_char }}</td>
+        <td>{{ f.status }}</td> <!-- ✅ Affiche l'état -->
+        <td class="d-flex gap-2">
+          <a href="{{ url_for('configure_sections', filename=f.name) }}" class="btn btn-sm btn-warning" title="Configurer">
+            <i class="fas fa-edit"></i>
+          </a>
+          <a href="{{ url_for('download', filename=f.name) }}" class="btn btn-sm btn-success" title="Télécharger">
+            <i class="fas fa-download"></i>
+          </a>
+          <a href="{{ url_for('delete', filename=f.name) }}" class="btn btn-sm btn-danger" title="Supprimer" onclick="return confirm('Voulez-vous vraiment supprimer ce fichier ?')">
+            <i class="fas fa-trash"></i>
+          </a>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="5" class="text-center text-muted">Aucune configuration.</td> <!-- ✅ colspan adapté -->
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<style>
+/* Conteneur scrollable */
+.table-scroll {
+  max-height: 300px;
+  min-height: 150px;
+  overflow-y: scroll;
+  border: 1px solid #dee2e6;
+  border-radius: .25rem;
+}
+
+/* Scrollbar style pour Chrome, Edge, Safari */
+.table-scroll::-webkit-scrollbar {
+  width: 8px; /* largeur */
+}
+
+.table-scroll::-webkit-scrollbar-track {
+  background: transparent; /* fond invisible */
+}
+
+.table-scroll::-webkit-scrollbar-thumb {
+  background: #d32f2f; /* rouge vif */
+  border-radius: 10px;
+}
+
+.table-scroll::-webkit-scrollbar-thumb:hover {
+  background: #b71c1c; /* rouge foncé au survol */
+}
+
+/* Scrollbar pour Firefox */
+.table-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #d32f2f transparent; /* curseur rouge | fond transparent */
+}
+</style>
+{% endblock %}

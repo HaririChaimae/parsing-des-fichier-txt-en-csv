@@ -1,0 +1,17 @@
+{% for col in rows %}
+<tr>
+  <td><input class="form-control" name="{{ section }}_name[]" value="{{ col.name }}"></td>
+  <td>
+    <select class="form-select" name="{{ section }}_type[]">
+      <option value="char" {% if col.type == "char" %}selected{% endif %}>Char</option>
+      <option value="date" {% if col.type == "date" %}selected{% endif %}>Date (jj/mm/aaaa)</option>
+      <option value="float" {% if col.type == "float" %}selected{% endif %}>Float</option>
+      <option value="int" {% if col.type == "int" %}selected{% endif %}>Int</option>
+    </select>
+  </td>
+  <td><input class="form-control" name="{{ section }}_length[]" type="number" min="1" value="{{ col.length }}"></td>
+  <td><input class="form-control" name="{{ section }}_start[]" type="number" readonly value="{{ col.start }}"></td>
+  <td><input class="form-control" name="{{ section }}_end[]" type="number" readonly value="{{ col.end }}"></td>
+  <td><button type="button" class="btn btn-outline-danger btn-sm" onclick="removeRow(this)">✖</button></td>
+</tr>
+{% endfor %}
